@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Product Engineer — Senior Assessment</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --accent: #4f46e5;
+    --accent-soft: #eef0ff;
+    --correct: #16a34a;
+    --correct-soft: #ecfdf3;
+    --wrong: #dc2626;
+    --wrong-soft: #fef2f2;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 64px;
+  }
+  .wrap { width: 100%; max-width: 780px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 0 0 8px; }
+  .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 15px; line-height: 1.5; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  .total-row td { font-weight: 700; }
+
+  .section-heading {
+    margin: 34px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--accent);
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .section-heading h2 { margin: 0; font-size: 18px; }
+  .section-heading .pts { color: var(--muted); font-size: 13px; }
+
+  .statusbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 20px; margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  }
+  .statusbar .label { font-weight: 700; font-size: 14px; }
+  .statusbar .sub { color: var(--muted); font-size: 12.5px; }
+
+  .q-number { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .q-number .multi-tag {
+    background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    border-radius: 999px; padding: 2px 10px; font-size: 11.5px; margin-left: 8px;
+  }
+  .q-text { font-size: 16px; font-weight: 600; margin-bottom: 14px; line-height: 1.5; }
+  .option {
+    display: flex; align-items: flex-start; gap: 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 11px 14px; margin-bottom: 8px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+    font-size: 14.5px; line-height: 1.45;
+  }
+  .option:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .option.selected { background: var(--accent-soft); border-color: var(--accent); }
+  .option.locked { cursor: default; }
+  .option.locked:hover { background: var(--card); border-color: var(--border); }
+  .option.correct, .option.locked.correct:hover { background: var(--correct-soft); border-color: var(--correct); }
+  .option.missed, .option.locked.missed:hover { background: #fbfefc; border: 1.5px dashed var(--correct); }
+  .option.wrong, .option.locked.wrong:hover { background: var(--wrong-soft); border-color: var(--wrong); }
+  .opt-box {
+    flex-shrink: 0; width: 22px; height: 22px; border-radius: 5px;
+    border: 2px solid var(--border); background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #fff;
+  }
+  .option.selected .opt-box { background: var(--accent); border-color: var(--accent); }
+  .option.correct .opt-box { background: var(--correct); border-color: var(--correct); }
+  .option.missed .opt-box { background: #fff; border-color: var(--correct); color: var(--correct); }
+  .option.wrong .opt-box { background: var(--wrong); border-color: var(--wrong); }
+  .check-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .check-btn {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 8px; padding: 9px 22px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .check-btn:disabled { background: #c7c9d4; cursor: not-allowed; }
+  .check-hint { color: var(--muted); font-size: 12.5px; }
+
+  .explanation {
+    margin-top: 12px; padding: 12px 14px;
+    background: #f8fafc; border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0; font-size: 13.5px; color: #374151; line-height: 1.55;
+  }
+  .explanation a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .explanation a:hover { text-decoration: underline; }
+  .hidden { display: none; }
+
+  textarea {
+    width: 100%; min-height: 320px; padding: 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: inherit; font-size: 14.5px; line-height: 1.6; resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  .word-count { color: var(--muted); font-size: 13px; margin-top: 6px; text-align: right; }
+
+  button {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 8px; padding: 12px 26px; font-size: 15px;
+    font-weight: 600; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+
+  .score-big { font-size: 48px; font-weight: 700; margin: 8px 0 2px; text-align: center; }
+  .verdict { font-size: 15px; color: var(--muted); margin-bottom: 8px; text-align: center; }
+  .section-score { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+  .section-score:last-child { border-bottom: none; }
+  .review-q { padding: 14px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.5; }
+  .review-q:last-child { border-bottom: none; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-right: 8px; }
+  .pill.ok { background: var(--correct-soft); color: var(--correct); }
+  .pill.bad { background: var(--wrong-soft); color: var(--wrong); }
+  .pill.skip { background: #f3f4f6; color: var(--muted); }
+  .rubric li { margin-bottom: 6px; font-size: 14px; line-height: 1.5; }
+  .open-answer-box {
+    white-space: pre-wrap; background: #f8fafc; border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px; font-size: 14px; line-height: 1.6; margin-top: 8px;
+  }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+  .practice-banner {
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    border-radius: 12px; padding: 14px 20px; margin-bottom: 16px; font-size: 14px; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ INTRO ============ -->
+  <div id="intro">
+    <h1>AI Product Engineer — Senior Assessment</h1>
+    <p class="subtitle">All questions on one scrollable page · 70 points total · untimed.<br>
+    Every MCQ is <strong>multi-select</strong>: one or more options are correct. Select all that apply, then press <strong>Check answer</strong> on each question — full credit only for an exact match. After finishing, you can re-practice missed questions.</p>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>Question Category</th><th>Count</th><th>Total Score</th><th>Format</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Section 1: LLM Technology &amp; Concepts</td><td>10</td><td>10</td><td>Multi-select MCQ</td></tr>
+          <tr><td>Section 2: Product Development</td><td>10</td><td>10</td><td>Multi-select MCQ</td></tr>
+          <tr><td>Section 3: LLM in Engineering Practice</td><td>10</td><td>10</td><td>Multi-select MCQ</td></tr>
+          <tr><td>Section 4: AI-Native Product Design</td><td>10</td><td>10</td><td>Multi-select MCQ</td></tr>
+          <tr><td>Section 5: Open Ended Questions</td><td>1</td><td>30</td><td>Essay (manual grading)</td></tr>
+          <tr class="total-row"><td>Total</td><td>41</td><td>70</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="text-align:center; margin-top: 24px;">
+      <button id="startBtn">Start Assessment</button>
+      <div style="margin-top: 14px;">
+        <a href="mindmap.html" style="color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none;">🧠 Explore the LLM Concepts Mindmap →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ QUIZ ============ -->
+  <div id="quizView" class="hidden">
+    <div class="statusbar">
+      <div>
+        <div class="label">AI Product Engineer — Senior Assessment</div>
+        <div class="sub" id="barSub"></div>
+      </div>
+      <button id="finishBtn">Finish</button>
+    </div>
+    <div id="quizBody"></div>
+  </div>
+
+  <!-- ============ RESULTS ============ -->
+  <div id="results" class="hidden">
+    <h1>Results</h1>
+    <div class="card">
+      <div class="score-big" id="scoreBig"></div>
+      <div class="verdict" id="verdict"></div>
+      <div id="sectionScores" style="margin-top: 16px;"></div>
+      <div style="text-align:center; margin-top: 18px;" id="practiceCta"></div>
+    </div>
+    <div class="card">
+      <h2>Section 5 — Open-Ended Response (manual grading, /30)</h2>
+      <p class="subtitle" style="margin-bottom:8px;">Grade against the rubric. Each dimension is worth 5 points.</p>
+      <ul class="rubric">
+        <li><strong>Problem framing &amp; success metrics (5)</strong> — defines the user problem, target users, and measurable success criteria (not vanity metrics).</li>
+        <li><strong>Solution &amp; architecture (5)</strong> — sensible model choice, RAG vs fine-tuning reasoning, data flow, latency/cost awareness.</li>
+        <li><strong>Reliability &amp; safety (5)</strong> — hallucination mitigation, guardrails, prompt-injection awareness, fallback behavior.</li>
+        <li><strong>UX for AI (5)</strong> — trust calibration, failure handling, human-in-the-loop, feedback loops.</li>
+        <li><strong>Evaluation plan (5)</strong> — offline evals (dataset + criteria), online A/B metrics, regression protection.</li>
+        <li><strong>Rollout &amp; iteration (5)</strong> — phased launch, monitoring, learning loop, risk mitigation.</li>
+      </ul>
+      <div class="open-answer-box" id="openAnswerDisplay"></div>
+    </div>
+    <div class="card">
+      <h2>MCQ Answer Review</h2>
+      <div id="review"></div>
+    </div>
+    <div style="text-align:center; margin: 24px 0;">
+      <button id="restartBtn" class="ghost">Restart Entire Assessment</button>
+    </div>
+  </div>
+
+  <!-- ============ PRACTICE ============ -->
+  <div id="practiceView" class="hidden">
+    <div class="statusbar">
+      <div>
+        <div class="label">Practice Round <span id="roundNum"></span></div>
+        <div class="sub" id="practiceSub"></div>
+      </div>
+      <button id="finishPracticeBtn">Finish Practice</button>
+    </div>
+    <div class="practice-banner">🔁 These questions cover the topics you missed. Take your time, read the explanations, and use the 📖 links.</div>
+    <div id="practiceBody"></div>
+  </div>
+
+  <!-- ============ PRACTICE RESULTS ============ -->
+  <div id="practiceResults" class="hidden">
+    <h1>Practice Round Results</h1>
+    <div class="card" style="text-align:center;">
+      <div class="score-big" id="practiceScore"></div>
+      <div class="verdict" id="practiceVerdict"></div>
+      <div style="margin-top: 18px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button id="practiceAgainBtn" class="hidden">Practice Remaining Questions</button>
+        <button id="backToResultsBtn" class="ghost">Back to Results</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   SENIOR QUESTION BANK — every question is multi-select ("select all
+   that apply"). `answers` is the array of correct option indexes.
+   q = main stem, vq = variant stem for practice rounds.
+   ===================================================================== */
+const SECTIONS = [
+{
+  title: "Section 1: LLM Technology & Concepts",
+  points: 10,
+  questions: [
+    {
+      q: "Which statements about the KV cache in transformer inference are true?",
+      vq: "You're sizing GPU memory for a long-context serving deployment and reviewing how the KV cache behaves. Which statements are accurate?",
+      options: [
+        "It stores the attention keys and values of previous tokens so each new token avoids recomputing attention inputs over the whole prefix",
+        "Its memory footprint grows with sequence length and batch size, often becoming the binding constraint for long contexts",
+        "It reduces the number of model parameters held in GPU memory",
+        "It changes the model's output distribution, trading accuracy for speed",
+        "Cross-request prompt/prefix caching offered by API providers builds on the same idea"
+      ],
+      answers: [0, 1, 4],
+      explain: "The KV cache trades memory for compute: keys/values of past tokens are stored so decoding is incremental. It's exact (no accuracy loss) and unrelated to parameter storage. Its growth with context length × batch is why long-context serving is memory-bound, and provider-side prompt caching extends the same principle across requests."
+    },
+    {
+      q: "A pipeline runs at temperature 0 but still produces different outputs for the identical request across runs. Which are plausible causes?",
+      vq: "Your nightly regression diff fires even though every LLM call uses temperature 0 and identical prompts. What could realistically explain the nondeterminism?",
+      options: [
+        "Floating-point non-associativity: different batching or kernel scheduling changes accumulation order and can flip near-tied logits",
+        "Mixture-of-experts routing interacting with how requests are batched on the provider side",
+        "Temperature 0 still samples randomly from the full token distribution",
+        "The provider silently updated the model or serving stack between runs",
+        "The KV cache injects randomness into attention scores"
+      ],
+      answers: [0, 1, 3],
+      explain: "Greedy decoding is only deterministic if the logits are bit-identical. FP accumulation order (which varies with batching/kernels) and MoE batch-dependent routing can flip near-ties, and unpinned model/stack versions change behavior outright. Temperature 0 means argmax (not sampling), and the KV cache is exact."
+    },
+    {
+      q: "Which statements about post-training quantization (e.g., INT8/INT4) are true?",
+      vq: "To fit a model onto cheaper GPUs you're evaluating 8-bit and 4-bit quantized variants. Which statements should inform the decision?",
+      options: [
+        "It shrinks the memory footprint and can raise tokens/sec on the same hardware",
+        "It reduces the model's parameter count",
+        "Quality impact is usually modest but task-dependent — you should re-run your evals on the quantized model",
+        "Quantization can only be applied during pretraining",
+        "It can make a model deployable on hardware that couldn't hold the full-precision version"
+      ],
+      answers: [0, 2, 4],
+      explain: "Quantization lowers numeric precision of weights (and sometimes activations) — same parameter count, less memory, often faster. Degradation is usually small but uneven across tasks (reasoning and long-tail knowledge suffer first), so evals must be re-run. Post-training quantization specifically requires no retraining."
+    },
+    {
+      q: "Which statements about Mixture-of-Experts (MoE) architectures are true?",
+      vq: "You're comparing a sparse MoE model against a dense model for self-hosting. Which characteristics of MoE are real?",
+      options: [
+        "Only a subset of experts activates per token, so compute per token tracks 'active' parameters rather than total parameters",
+        "Memory requirements still scale with total parameters — all experts must be resident to serve",
+        "MoE models need less VRAM than a dense model of equal total size",
+        "Router/load-balancing behavior is a genuine training and serving complication",
+        "Each expert corresponds to a human-assigned knowledge domain (one for law, one for medicine…)"
+      ],
+      answers: [0, 1, 3],
+      explain: "MoE decouples compute from capacity: per-token FLOPs follow active params while memory follows total params (all experts loaded). Expert specialization is emergent and opaque, not human-assigned, and routers introduce load-balancing and batching complications — partly why MoE can behave nondeterministically under batching."
+    },
+    {
+      q: "Which statements about long-context behavior in LLMs are true?",
+      vq: "Your team plans to dump a 150k-token corpus into a single prompt instead of building retrieval. What should temper expectations?",
+      options: [
+        "Effective use of context can degrade well before the advertised maximum — models often weight the middle of a long prompt poorly ('lost in the middle')",
+        "By construction, attention guarantees equal use of all positions in the window",
+        "Position-encoding extension tricks (e.g., RoPE scaling) can stretch context beyond the trained length, usually with some quality cost",
+        "Passing a needle-in-a-haystack retrieval test guarantees strong long-context reasoning",
+        "Self-attention compute grows quadratically with sequence length, so very long prompts carry real latency and cost"
+      ],
+      answers: [0, 2, 4],
+      explain: "Long context is not free: quadratic attention cost, positional-extension quality tradeoffs, and uneven attention over the window (middle content is recalled worst) all bite. Needle tests measure recall of a planted string, not multi-hop reasoning over the whole context — they're necessary, not sufficient."
+    },
+    {
+      q: "Which statements about attention efficiency techniques are true?",
+      vq: "An infra engineer proposes FlashAttention and sliding-window attention to cut serving costs. Which claims about these techniques are correct?",
+      options: [
+        "FlashAttention computes exact attention — it reorders computation to be IO-aware rather than approximating",
+        "Sliding-window attention trades the global receptive field for near-linear cost in sequence length",
+        "FlashAttention reduces attention's computational complexity from O(n²) to O(n)",
+        "Sparse and linear-attention approximations can lose quality precisely on tasks needing global dependencies",
+        "Attention memory traffic is fixed by the architecture and cannot be optimized without retraining"
+      ],
+      answers: [0, 1, 3],
+      explain: "FlashAttention is an exact kernel-level optimization — it cuts memory IO, not FLOPs complexity, so O(n²) compute remains. Windowed/sparse/linear variants do change complexity but restrict which tokens see which — an accuracy tradeoff that shows up on globally-dependent tasks."
+    },
+    {
+      q: "Which statements about RLHF and DPO are true?",
+      vq: "You're explaining post-training options to a colleague who conflates RLHF and DPO. Which statements are accurate?",
+      options: [
+        "Classic RLHF trains a separate reward model from preference data, then optimizes the policy against it with RL (e.g., PPO)",
+        "DPO optimizes directly on preference pairs with a classification-style loss, skipping the explicit reward model and RL loop",
+        "DPO requires sampling new generations from the policy during every training step",
+        "Both approaches fundamentally depend on preference data (human- or AI-labeled)",
+        "In RLHF, the reward model's weights are merged into the final deployed model"
+      ],
+      answers: [0, 1, 3],
+      explain: "RLHF = reward model + RL against it; DPO collapses that into a direct offline loss on preference pairs — simpler and more stable, though both live or die by preference-data quality. The reward model is a training-time artifact, never merged into the policy."
+    },
+    {
+      q: "Which statements about speculative decoding are true?",
+      vq: "To cut chat latency, your platform team proposes speculative decoding. Which claims about it are correct?",
+      options: [
+        "A small draft model proposes several tokens which the large model verifies in one parallel pass",
+        "With proper acceptance sampling the output distribution is provably identical to the large model decoding alone",
+        "It reduces total compute cost per generated token",
+        "Its speedup depends on the draft model's acceptance rate, which varies by domain",
+        "It requires fine-tuning the large model to cooperate with the draft model"
+      ],
+      answers: [0, 1, 3],
+      explain: "Speculative decoding is a latency optimization: drafts are cheap to propose and the big model verifies them in parallel, with rejection sampling preserving exactness. It typically spends MORE total compute (draft + verify) to finish sooner, and pays off only when the draft model predicts the target well."
+    },
+    {
+      q: "Which statements about LoRA / parameter-efficient fine-tuning are true?",
+      vq: "You need per-customer model customization without hosting a full fine-tuned copy per customer. Which properties of LoRA make this workable?",
+      options: [
+        "It trains small low-rank adapter matrices while the base model's weights stay frozen",
+        "Adapters can be merged into the base weights, giving zero added inference latency",
+        "LoRA updates all model weights, just with a very low learning rate",
+        "Many adapters can be served against one shared base model for multi-task or multi-tenant setups",
+        "LoRA's main benefit is reducing inference cost per token"
+      ],
+      answers: [0, 1, 3],
+      explain: "LoRA freezes the base and learns low-rank deltas — drastically cutting fine-tuning memory/cost and producing megabyte-scale artifacts. Serve them merged (zero overhead) or hot-swapped over a shared base (multi-tenant). It's a training-efficiency technique; per-token inference cost is unchanged."
+    },
+    {
+      q: "Which statements about scaling laws are true?",
+      vq: "In a model-strategy review, someone cites 'Chinchilla' to argue for a smaller model trained longer. Which statements about scaling laws are accurate?",
+      options: [
+        "Chinchilla's result: for a fixed training-compute budget, parameters and training tokens should scale together (~20 tokens per parameter at the optimum)",
+        "Many production models are deliberately trained far beyond compute-optimal token counts because smaller-but-overtrained models are cheaper to serve",
+        "Scaling laws predict exactly which emergent capabilities appear at which model size",
+        "Pretraining loss falls as a smooth, predictable power law in compute, which is what makes large training runs plannable",
+        "Doubling parameter count roughly doubles downstream task accuracy"
+      ],
+      answers: [0, 1, 3],
+      explain: "Scaling laws make LOSS predictable, not specific capabilities — and downstream accuracy is nonlinear in scale. Chinchilla rebalanced params-vs-tokens for training-compute efficiency; the modern twist is intentional 'overtraining' of smaller models because inference cost, not training cost, dominates a deployed model's lifetime economics."
+    }
+  ]
+},
+{
+  title: "Section 2: Product Development",
+  points: 10,
+  questions: [
+    {
+      q: "Which properties make an evaluation set genuinely useful as the 'spec' of an AI product?",
+      vq: "You inherit an AI feature with no eval suite and must build one that the team can actually steer by. Which properties matter?",
+      options: [
+        "It mirrors real traffic, including edge cases and adversarial inputs — not just happy-path demos",
+        "Grading criteria are defined and frozen before judging outputs, so scores are comparable across runs",
+        "It maximizes raw size, even if most examples are unlabeled and have no grading criteria",
+        "It is refreshed over time so prompts don't silently overfit to a static benchmark",
+        "It is built only after launch, once real usage data exists"
+      ],
+      answers: [0, 1, 3],
+      explain: "An eval set is a living spec: representative coverage, pre-committed grading criteria, and periodic refresh against overfitting. Volume without labels or criteria measures nothing, and waiting until post-launch means shipping blind — seed evals from synthetic + pilot data, then enrich with production failures."
+    },
+    {
+      q: "Acceptance rate of AI suggestions jumped 30% after you made the 'accept' button more prominent. Which concerns are valid?",
+      vq: "A redesign nudged users toward accepting AI output and the acceptance KPI spiked. Before celebrating, what should worry you?",
+      options: [
+        "Goodhart's law: the metric can rise while delivered value doesn't, since you changed the measurement surface rather than the quality",
+        "You need counter-metrics downstream of acceptance — post-accept edits, reverts, complaint rates — to tell real value from UI nudging",
+        "Acceptance rate is inherently meaningless and should never be tracked",
+        "Novelty effects may be inflating early numbers; cohort behavior after the novelty period is the honest read",
+        "If the lift is statistically significant, the change is by definition good for users"
+      ],
+      answers: [0, 1, 3],
+      explain: "A metric moved by changing the measuring instrument is suspect. Acceptance rate is a useful driver metric, but only paired with downstream quality guards (edit-after-accept, reverts) and post-novelty cohorts. Significance says the change is real, not that it's good."
+    },
+    {
+      q: "Which statements about running online experiments on LLM-powered features are true?",
+      vq: "Your team is designing the A/B test for a revamped AI feature. Which experimental-design considerations are real?",
+      options: [
+        "Output non-determinism adds variance, so you may need bigger samples or paired/counterfactual designs than for deterministic UI changes",
+        "If the provider updates the underlying model mid-experiment, both arms are confounded — pin model versions for the test window",
+        "A/B testing fundamentally cannot be applied to LLM features",
+        "Offline eval improvements don't always translate to online metric wins, so you need both measurement layers",
+        "Reaching p < 0.05 on the first day justifies stopping the experiment early"
+      ],
+      answers: [0, 1, 3],
+      explain: "LLM features are testable but noisier: stochastic outputs inflate variance, and an unpinned model version is a confound that invalidates the comparison. Offline evals and online experiments answer different questions (output quality vs. user outcome) — you need both. Peeking + early stopping is classic p-hacking."
+    },
+    {
+      q: "Which of these are credible sources of defensibility (moat) for a product built on third-party LLMs?",
+      vq: "An investor challenges you: 'You're a wrapper on someone else's model — what's the moat?' Which answers hold up?",
+      options: [
+        "A proprietary data flywheel: usage produces labeled feedback that measurably improves the product and compounds",
+        "Deep workflow integration and switching costs in the customer's daily operations",
+        "Skillful prompt engineering, which competitors cannot replicate",
+        "Thin UI wrappers are exposed to platform absorption when model vendors ship the feature natively",
+        "Always using the largest frontier model available"
+      ],
+      answers: [0, 1, 3],
+      explain: "Model access is a commodity; prompts are copyable in an afternoon. Durable advantages are the classic ones — proprietary feedback loops, workflow depth, distribution — plus a clear-eyed view that wrapper-thin functionality gets absorbed by the platform. (Option D is a true risk statement, which is why it belongs in the answer.)"
+    },
+    {
+      q: "Which statements about pricing and unit economics of LLM features are true?",
+      vq: "Finance asks why the new AI tier's gross margin is unpredictable. Which statements explain the economics correctly?",
+      options: [
+        "Token-based serving costs make COGS scale with usage — heavy users on a flat seat price can be margin-negative",
+        "Usage-based or hybrid (seat + usage cap) pricing aligns revenue with the variable cost structure",
+        "Inference prices have fallen steeply over time, so cost assumptions baked into pricing should be revisited periodically",
+        "Pricing below serving cost is always the right adoption strategy",
+        "With seat-based pricing, per-user cost monitoring becomes unnecessary"
+      ],
+      answers: [0, 1, 2],
+      explain: "Unlike classic software's ~zero marginal cost, LLM features have real per-use COGS, so flat pricing creates whale-user margin risk — manage it with hybrid pricing, caps, and routing. Falling inference prices cut the other way: revisit assumptions instead of locking them in."
+    },
+    {
+      q: "Models improve every few months. Which roadmap strategies are sound?",
+      vq: "You're writing next year's AI roadmap knowing at least two major model releases will land during it. What's strategically sound?",
+      options: [
+        "Avoid heavy scaffolding that exists only to patch current model weaknesses — the next release may erase that work",
+        "Invest in assets that appreciate regardless of model progress: proprietary data, eval suites, workflow UX, distribution",
+        "Freeze all building until models stop improving",
+        "Architect for model swapping — abstraction layers and eval gates so a new model can be adopted in days, not quarters",
+        "Fine-tune on everything now to lock in an advantage before models improve"
+      ],
+      answers: [0, 1, 3],
+      explain: "The strategic question for every component: does the next model release make this more valuable or worthless? Capability patches depreciate; data, evals, UX, and distribution appreciate. Swap-friendly architecture plus eval gates turns each model release into free product improvement. Indiscriminate fine-tuning produces artifacts the next base model obsoletes."
+    },
+    {
+      q: "Which launch techniques sensibly de-risk an AI feature with uncertain output quality?",
+      vq: "Legal and support are nervous about your AI feature's failure modes. Which rollout techniques actually reduce the risk?",
+      options: [
+        "Shadow mode: run the AI against real traffic without exposing outputs, and compare against what humans did",
+        "Staged percentage rollout with guardrail metrics and a kill switch",
+        "Internal dogfooding with employees before any external exposure",
+        "Launching to 100% of users immediately to reach statistical significance faster",
+        "Discontinuing monitoring once the first week looks clean"
+      ],
+      answers: [0, 1, 2],
+      explain: "Shadow mode gives real-traffic quality data at zero user risk; dogfooding catches embarrassing failures cheaply; staged rollout with guardrails and a kill switch bounds the blast radius. Big-bang launches maximize exposure exactly when uncertainty is highest, and AI failure modes drift — monitoring is permanent."
+    },
+    {
+      q: "Which product situations argue AGAINST using an LLM for the job?",
+      vq: "A stakeholder wants 'AI' added to several workflows. For which of these should you push back on using an LLM at all?",
+      options: [
+        "The output must be exactly reproducible and auditable (e.g., payroll or tax calculation)",
+        "Errors are costly and users have no practical way to verify the output themselves",
+        "The task is summarizing messy unstructured text where users review the result",
+        "A simple deterministic rule or regex already solves the problem reliably",
+        "Users want creative first drafts that they will edit before use"
+      ],
+      answers: [0, 1, 3],
+      explain: "LLMs fit tasks that tolerate variance and benefit from review (drafting, summarizing). They're wrong where determinism and auditability are required, where unverifiable errors are expensive, or where a cheap deterministic solution exists — 'use the dumbest thing that works' still applies."
+    },
+    {
+      q: "Which metrics meaningfully measure an autonomous agent feature (e.g., an agent that resolves support tickets end-to-end)?",
+      vq: "Leadership asks for the KPI dashboard for the new ticket-resolving agent. Which metrics belong on it?",
+      options: [
+        "End-to-end task completion rate, verified by outcome (ticket actually resolved, not just closed)",
+        "Human intervention / escalation rate and where in the flow interventions happen",
+        "Total tokens consumed per session, used as the primary success KPI",
+        "Cost per successfully completed task, compared against the human-handled baseline",
+        "Number of reasoning steps taken, where more steps indicates better quality"
+      ],
+      answers: [0, 1, 3],
+      explain: "Agents are paid in outcomes: verified completion rate, where humans had to step in, and unit economics vs. the human baseline. Token volume and step counts are cost/diagnostic signals, not success measures — optimizing for them invites Goodhart failures."
+    },
+    {
+      q: "How should you manage stakeholder expectations about an AI feature's accuracy?",
+      vq: "An exec sponsor asks you to commit to 'no wrong answers' for the upcoming AI launch. Which responses are professionally sound?",
+      options: [
+        "Define explicit error budgets per failure type, agreed with stakeholders before launch",
+        "Quantify that false positives and false negatives carry different business costs, and set operating thresholds accordingly",
+        "Commit that accuracy will reach 100% after enough fine-tuning",
+        "Report quality as a breakdown by failure mode and severity rather than one headline accuracy number",
+        "Withhold error rates from stakeholders to maintain confidence in the project"
+      ],
+      answers: [0, 1, 3],
+      explain: "Probabilistic systems need error budgets, not perfection promises. Asymmetric error costs should drive thresholds (an over-refund vs. a missed fraud case are different harms), and single headline accuracy hides exactly the failures that matter. Transparency beats surprise post-launch."
+    }
+  ]
+},
+{
+  title: "Section 3: LLM in Engineering Practice",
+  points: 10,
+  questions: [
+    {
+      q: "Your RAG system retrieves poorly on real queries despite good demo performance. Which are genuine causes and fixes?",
+      vq: "Production RAG quality dropped sharply versus the proof-of-concept. Which diagnoses and remedies are credible?",
+      options: [
+        "Hybrid retrieval (BM25 + dense embeddings) often outperforms either alone, especially for exact terms, IDs, and jargon",
+        "Adding a reranker (e.g., cross-encoder) over the top-k candidates improves precision before the context is assembled",
+        "Increasing chunk size always improves retrieval quality",
+        "An embedding model mismatched to the domain degrades retrieval silently — generic embeddings may not separate your domain's concepts",
+        "If final answers are wrong, the fix is always a stronger generation model"
+      ],
+      answers: [0, 1, 3],
+      explain: "Most RAG failures are retrieval failures, not generation failures — diagnose the stages separately. Dense embeddings miss exact identifiers (hybrid fixes this), rerankers buy precision cheaply, and domain-mismatched embeddings fail silently. Chunk size is a tuning tradeoff, not a monotonic dial."
+    },
+    {
+      q: "Which are real, documented pitfalls of LLM-as-judge evaluation?",
+      vq: "You're about to gate releases on LLM-judge scores. Which biases should the harness control for?",
+      options: [
+        "Position bias in pairwise comparisons — the judge favors one position, so candidates must be order-swapped",
+        "Verbosity and self-preference bias — longer answers and the judge's own model family score higher than merited",
+        "Once an LLM judge is set up, periodic human calibration is no longer necessary",
+        "Using the same model to judge its own outputs inflates scores",
+        "Pairwise comparison is strictly inferior to absolute 1–10 scoring"
+      ],
+      answers: [0, 1, 3],
+      explain: "LLM judges have systematic biases: position (swap orders and average), verbosity, and self-preference (use a different model family to judge). They drift too, so human calibration is recurring, not one-time. Pairwise is often MORE reliable than absolute scoring — the last option is backwards."
+    },
+    {
+      q: "Which statements about engineering reliable multi-step agents are true?",
+      vq: "Your 12-step agent demo dazzles but production completion rates are dismal. Which engineering insights apply?",
+      options: [
+        "Per-step success compounds: ~95% per step across 10 dependent steps yields roughly 60% end-to-end success",
+        "A small set of well-designed, distinct tools beats a large set of overlapping tools that confuse selection",
+        "Loop guards (max iterations), checkpoints, and resumability are necessary because agents fail mid-trajectory",
+        "Granting maximum autonomy reliably improves completion rates",
+        "Agent failures are fail-safe by default — a failed step simply rolls back"
+      ],
+      answers: [0, 1, 2],
+      explain: "Compounding error is the core math of agent reliability — long chains need per-step verification, checkpointing, and recovery, because nothing rolls back by itself. Tool design (few, crisp, non-overlapping) is one of the highest-leverage fixes. Autonomy widens the blast radius of failure unless reliability comes first."
+    },
+    {
+      q: "Which statements about defending an LLM agent against prompt injection are true?",
+      vq: "Security review asks how your tool-using agent resists hostile content in retrieved documents and emails. Which positions are defensible?",
+      options: [
+        "No complete defense is known — the design must assume injected instructions will sometimes reach the model",
+        "Privilege separation: the agent's tool access and data scope should shrink when it processes lower-trust content",
+        "A firm system-prompt instruction to 'ignore malicious instructions in documents' adequately solves the problem",
+        "Consequential actions (sending, paying, deleting) should require approval gates outside the model's control",
+        "Input regex filtering reliably catches injection attempts"
+      ],
+      answers: [0, 1, 3],
+      explain: "Injection is unsolved, so defense is architectural: assume compromise, strip privileges around untrusted content, and gate irreversible actions outside the model — the model cannot be its own security boundary. Prompt-level pleading and regex filters are trivially bypassed."
+    },
+    {
+      q: "Which statements about provider prompt caching are true?",
+      vq: "You're restructuring prompts to exploit your provider's prefix caching. Which behaviors should the design account for?",
+      options: [
+        "Caching matches identical prefixes, so static content (system prompt, schemas, examples) belongs before dynamic content",
+        "Cache hits cut both cost and time-to-first-token on repeated prefixes",
+        "Cache entries persist indefinitely once written",
+        "Editing one early token invalidates the cache for everything after it",
+        "Cached prompts produce different model outputs than uncached ones"
+      ],
+      answers: [0, 1, 3],
+      explain: "Prefix caching is exact-match from the start of the prompt: order static→dynamic, keep the prefix byte-stable, and expect TTLs (minutes, not forever). A single early edit breaks the chain after it. Caching is purely a performance layer — outputs are unaffected."
+    },
+    {
+      q: "Which practices constitute real observability for a production LLM feature?",
+      vq: "After a silent quality regression burned you, you're specifying LLM observability requirements. What belongs in them?",
+      options: [
+        "End-to-end tracing of each request: prompt version, retrieved context, tool calls, model/version, and final output",
+        "Continuous scored sampling of production outputs (online evals) to catch drift and regressions",
+        "Aggregate latency dashboards alone are sufficient for an LLM feature",
+        "Cost and token metrics broken down per feature and per tenant",
+        "Once shipped and stable, evaluation infrastructure can be decommissioned"
+      ],
+      answers: [0, 1, 3],
+      explain: "LLM failures are semantic, so observability must capture content, not just status codes: full traces (prompt version → context → tools → output), continuously scored output samples, and cost attribution per feature/tenant. Quality drifts with data, usage, and model updates — eval infra is permanent."
+    },
+    {
+      q: "Which statements about structured outputs / constrained decoding are true?",
+      vq: "Your extraction pipeline uses strict JSON-schema decoding, and quality complaints are rising. Which engineering facts are relevant?",
+      options: [
+        "Constrained decoding guarantees schema-valid syntax but can degrade reasoning quality when the model is forced into structure too early",
+        "Letting the model reason in free text first, then structuring the result (two-pass or a 'reasoning' field), often improves answer quality",
+        "JSON mode guarantees the VALUES in the fields are semantically correct",
+        "Enums and closed value sets in the schema reduce hallucinated field values",
+        "Schema design has no measurable effect on output quality"
+      ],
+      answers: [0, 1, 3],
+      explain: "Constrained decoding buys syntax, not semantics. Forcing structure from the first token can lobotomize reasoning — give the model room to think before the schema clamps down (field ordering matters for this same reason). Closed enums shrink the hallucination surface; schema design is quietly part of prompt engineering."
+    },
+    {
+      q: "Which statements about latency engineering for LLM features are true?",
+      vq: "You own the latency budget for an AI feature with a hard UX target. Which levers and facts are real?",
+      options: [
+        "Time-to-first-token and total generation time are different metrics with different levers — optimize them separately",
+        "Independent LLM calls should run in parallel; naive sequential chaining multiplies latency",
+        "Setting a high max_tokens limit by itself makes every request proportionally slower",
+        "Prompting for concise outputs cuts both latency and cost, since output tokens dominate generation time",
+        "Enabling streaming reduces the total time the model takes to generate"
+      ],
+      answers: [0, 1, 3],
+      explain: "TTFT (perceived responsiveness — improved by streaming, caching, shorter prompts) and total time (dominated by output length — improved by concise outputs, faster models, parallelism) need separate treatment. max_tokens is a ceiling, not a pace-setter; streaming changes perception, not generation speed."
+    },
+    {
+      q: "Which statements about operating fine-tuned models in production are true?",
+      vq: "Your team fine-tuned a model for tone and format, and now general-task complaints are trickling in. Which operational realities apply?",
+      options: [
+        "Catastrophic forgetting is real: narrow fine-tuning can degrade general capabilities, so evals must cover general skills, not just the target task",
+        "Training-data quality and diversity typically beat raw example volume",
+        "You need held-out evals comparing base vs. fine-tuned on both target and general tasks before swapping production traffic",
+        "Fine-tuning is a reliable way to inject new factual knowledge into a model",
+        "A fine-tuned model is a one-time artifact requiring no ongoing maintenance"
+      ],
+      answers: [0, 1, 2],
+      explain: "Fine-tuning reshapes behavior at the risk of eroding general skills — measure both sides before cutover. Quality/diversity of examples dominates volume. Facts belong in retrieval (updatable), not weights (it bakes in stale knowledge unreliably), and every base-model upgrade restarts the tuning treadmill."
+    },
+    {
+      q: "Which statements about multi-tenant security in RAG systems are true?",
+      vq: "Your B2B product indexes each customer's documents for retrieval. Security review is tomorrow. Which positions are correct?",
+      options: [
+        "Tenant isolation must be enforced at the retrieval layer — index-level separation or mandatory query filters — not by prompt instructions",
+        "Authorization is an application-layer responsibility; the model must never be the component deciding what data a user may see",
+        "Instructing the model to 'only use documents belonging to this customer' is adequate isolation",
+        "If another tenant's documents reach the context window, that is a data exposure incident regardless of what the model outputs",
+        "Embedding vectors anonymize the source text, so cross-tenant vector leakage is harmless"
+      ],
+      answers: [0, 1, 3],
+      explain: "Access control belongs in infrastructure the attacker can't talk to. A prompt is not an ACL, and exposure happens the moment unauthorized data enters the context — the model's output behavior is irrelevant to the breach. Embeddings are invertible enough to be treated as the data itself."
+    }
+  ]
+},
+{
+  title: "Section 4: AI-Native Product Design",
+  points: 10,
+  questions: [
+    {
+      q: "Which statements about trust calibration in AI products are true?",
+      vq: "Your design review debates adding a 'confidence: 87%' badge to AI answers. Which trust-design principles are sound?",
+      options: [
+        "The goal is appropriate reliance — preventing both over-trust (accepting errors) and under-trust (discarding good output)",
+        "Displaying raw, uncalibrated confidence percentages can mislead users worse than showing nothing",
+        "Good design should maximize user trust in the AI at all times",
+        "Provenance — sources, citations, visible reasoning summaries — usually supports calibration better than numeric scores",
+        "Trust calibration only matters in high-stakes domains like medicine"
+      ],
+      answers: [0, 1, 3],
+      explain: "Trust should track actual reliability, not be maximized — over-trust is how automation errors become user errors. Uncalibrated percentage badges manufacture false precision; verifiable provenance lets users calibrate themselves. Even low-stakes products die from miscalibration (users either stop checking or stop using)."
+    },
+    {
+      q: "Which statements about designing agent autonomy are true?",
+      vq: "You're defining when your agent acts alone versus asks the user. Which design principles hold?",
+      options: [
+        "Reversibility-by-default (undo, drafts, staging areas) expands how much autonomy you can safely grant",
+        "Progressive autonomy — widening the agent's unsupervised scope as its track record accumulates — beats a fixed global setting",
+        "Once actions are reversible, confirmation prompts are never needed",
+        "Reviewing batched agent actions (a changeset to approve) can replace step-by-step confirmation without losing oversight",
+        "A uniform autonomy level for all action types is preferable because it simplifies the UX"
+      ],
+      answers: [0, 1, 3],
+      explain: "Autonomy design is risk engineering: undo-ability raises the safe ceiling, track record earns scope, and batch review keeps oversight while killing confirmation fatigue. But reversibility isn't binary (sent emails, side effects) — consequential actions keep gates, and autonomy must vary by action class, not be one global dial."
+    },
+    {
+      q: "Your AI can proactively surface suggestions while users work. Which design considerations are correct?",
+      vq: "PM wants the assistant to interject with ideas while users are mid-task. What separates this from Clippy?",
+      options: [
+        "Weigh the expected utility of the interruption against its attention cost — interrupting focused work has real expense",
+        "Proactive suggestions need high precision and contextual timing; frequent irrelevant interjections train users to ignore the AI entirely",
+        "The AI should always interrupt whenever it has a potentially useful suggestion",
+        "Dismissals should be one-gesture cheap, and dismissal patterns should feed back into when you interject",
+        "Proactivity is inherently bad UX; AI should only ever respond to explicit requests"
+      ],
+      answers: [0, 1, 3],
+      explain: "Mixed-initiative design 101: interject only when expected value clearly exceeds interruption cost, make dismissal nearly free, and learn from it. The failure mode isn't proactivity itself — it's low-precision proactivity, which burns the feature's credibility permanently (the Clippy lesson)."
+    },
+    {
+      q: "Which statements about designing around asymmetric error costs are true?",
+      vq: "Your AI both filters spam tickets and flags fraud. The same accuracy target for both feels wrong. Which principles apply?",
+      options: [
+        "Operating thresholds should be set by the relative cost of false positives versus false negatives for each specific use case",
+        "A spam filter (false positives costly) and a fraud detector (false negatives costly) should sit at different operating points even at equal model quality",
+        "Optimizing overall accuracy is sufficient regardless of which error type dominates the harm",
+        "The failure UX should differ by direction of risk — silent suppression versus flag-for-human-review are different design responses",
+        "Error asymmetry is a modeling concern with no design implications"
+      ],
+      answers: [0, 1, 3],
+      explain: "Accuracy averages away exactly what matters: which mistakes hurt. Threshold choice and failure UX are product decisions — miss-tolerant flows can fail silently; miss-intolerant flows must surface uncertainty and route to humans. Same model, different operating points and interfaces."
+    },
+    {
+      q: "Which approaches to capability onboarding in AI products are effective?",
+      vq: "Users engage your AI feature once, try something it's bad at, and never return. Which onboarding strategies address this?",
+      options: [
+        "Contextual, just-in-time capability hints at the moment of need, rather than a one-shot tour users forget",
+        "Demonstrating capability through curated examples and templates embedded in the actual workflow",
+        "Expecting users to develop prompt-engineering skill as a prerequisite to getting value",
+        "Progressive disclosure: reveal advanced capabilities as usage matures instead of front-loading everything",
+        "A single comprehensive onboarding modal explaining all capabilities up front"
+      ],
+      answers: [0, 1, 3],
+      explain: "Mental-model formation is the bottleneck for AI adoption: users who can't predict what the AI is good at churn on first failure. Just-in-time hints, in-workflow examples, and progressive disclosure build the model gradually; front-loaded tours and 'learn to prompt' transfer the product's burden onto the user."
+    },
+    {
+      q: "Which statements about feedback signals for improving AI features are true?",
+      vq: "You must choose what signal infrastructure to build for the AI feature's improvement loop. Which claims are accurate?",
+      options: [
+        "Implicit signals — edits, regenerations, abandonment, accept/reject — are far higher-volume and less self-selected than thumbs ratings",
+        "Explicit thumbs data is sparse and skews toward emotional extremes, so it overrepresents delight and outrage",
+        "Explicit ratings constitute unbiased ground truth for model quality",
+        "Edit distance between AI draft and what the user finally keeps is a strong implicit quality signal",
+        "With good implicit signals, removing all explicit feedback affordances has no downsides"
+      ],
+      answers: [0, 1, 3],
+      explain: "Design the product so quality measurement falls out of natural usage: edits, regenerates, and keep-rates measure everyone, not the self-selected angry-or-delighted minority. Explicit ratings remain useful as a complementary channel and a user-agency signal — but treat them as biased, never as ground truth."
+    },
+    {
+      q: "Which statements about designing for verification of AI output are true?",
+      vq: "Power users say checking the AI's work takes longer than doing the task manually. Which design principles does this implicate?",
+      options: [
+        "If verifying the output costs more than doing the task by hand, the feature's net value is negative regardless of model quality",
+        "Diffs, citations-inline, previews, and side-by-side comparisons are design instruments that lower verification cost",
+        "The design goal should be getting users to trust output enough to skip verification",
+        "Verification depth should scale with stakes — a quick glance for low-risk output, structured audit for consequential output",
+        "Verification is the user's responsibility and outside the scope of product design"
+      ],
+      answers: [0, 1, 3],
+      explain: "The verifiability budget is the hidden constraint of AI UX: value = task savings minus verification cost. Design owns that second term — diffs, inline citations, and previews make checking cheap, and verification depth should be proportional to stakes. Engineering blind trust is how products inherit their model's failures."
+    },
+    {
+      q: "Which statements about latency perception and streaming in AI UX are true?",
+      vq: "Design is polishing the response experience for a feature mixing fast and slow generations. Which claims are sound?",
+      options: [
+        "Streaming improves perceived latency but streams mistakes too — pair it with stop/revise affordances since users read in real time",
+        "For long multi-stage tasks, exposing meaningful intermediate state ('searching → reading → drafting') sustains perceived progress better than a spinner",
+        "Optimistic UI — showing success before the model has actually finished — is as safe with AI as with conventional CRUD operations",
+        "Time-to-first-meaningful-output drives perceived speed more than total completion time does",
+        "A well-designed spinner achieves the same perceived latency as streaming"
+      ],
+      answers: [0, 1, 3],
+      explain: "Streaming converts dead wait into engaged reading — but errors stream too, so users need stop/edit control mid-flight. Staged progress beats spinners for long tasks, and first-meaningful-output is the metric that moves perception. Optimistic UI breaks with AI because success isn't predictable the way a CRUD write is."
+    },
+    {
+      q: "Which statements about memory and personalization UX in AI products are true?",
+      vq: "Your assistant will remember user facts across sessions. Which design obligations come with that?",
+      options: [
+        "Stored memory should be inspectable, editable, and deletable by the user",
+        "Unexplained personalization ('how did it know that?') reads as surveillance and erodes trust — surface why the AI knows things",
+        "Silently retaining maximal user data is fine as long as output quality improves",
+        "Users should be able to explicitly pin important facts and correct wrong ones, rather than relying purely on inferred memory",
+        "Memory should stay invisible to users to keep the interface simple"
+      ],
+      answers: [0, 1, 3],
+      explain: "Memory converts a tool into something closer to a relationship, and the trust mechanics change accordingly: visibility, provenance ('based on your March conversation…'), and user control (pin/correct/delete) are load-bearing. The creepiness line sits exactly where personalization stops being explainable."
+    },
+    {
+      q: "Which statements about provenance and attribution of AI-generated content in collaborative products are true?",
+      vq: "In your team workspace, AI-generated and human-written content now intermingle. Which design positions are correct?",
+      options: [
+        "AI-generated versus human-authored content should be distinguishable in shared contexts, at least on inspection",
+        "Provenance metadata — what generated the content, from which sources, who approved it — supports later auditing and error tracing",
+        "Once a human approves AI content, attribution ceases to matter",
+        "Accountability for AI-generated content must rest with identifiable humans or organizations, not with 'the AI'",
+        "Visible watermarking fully solves content provenance"
+      ],
+      answers: [0, 1, 3],
+      explain: "When an error surfaces in month-old content, teams need the chain: generated by what, grounded in which sources, approved by whom. Approval transfers responsibility but doesn't erase origin — the audit trail is what makes incident analysis possible. Watermarks are one weak, strippable layer, not a solution."
+    }
+  ]
+}
+];
+
+const OPEN_QUESTION = {
+  title: "Section 5: Open Ended Question",
+  points: 30,
+  q: "You are the AI Product Engineer for a customer-support SaaS used by mid-size e-commerce companies. Leadership wants an 'AI assistant' that helps support agents resolve tickets faster.\n\nDescribe your end-to-end approach. Cover:\n1. Problem framing — target users, the specific problem you'd tackle first, and measurable success criteria.\n2. Solution & architecture — model choice, how you'd ground the AI in each company's data (RAG vs fine-tuning), and how you'd manage latency and cost.\n3. Reliability & safety — hallucination mitigation, guardrails, and prompt-injection considerations.\n4. UX design — how agents interact with the AI, trust calibration, and failure handling.\n5. Evaluation — offline evals and online experiments you'd run before and after launch.\n6. Rollout — how you'd launch, monitor, and iterate."
+};
+
+/* Read-more links, indexed [sectionIndex][questionIndex] */
+const LINKS = [
+  [
+    { url: "https://huggingface.co/docs/transformers/kv_cache", label: "Hugging Face — KV cache explained" },
+    { url: "https://huggingface.co/blog/how-to-generate", label: "Decoding strategies & sampling (Hugging Face)" },
+    { url: "https://huggingface.co/docs/optimum/concept_guides/quantization", label: "Hugging Face — Quantization concepts" },
+    { url: "https://huggingface.co/blog/moe", label: "Mixture of Experts Explained (Hugging Face)" },
+    { url: "https://arxiv.org/abs/2307.03172", label: "Lost in the Middle — long-context attention (paper)" },
+    { url: "https://arxiv.org/abs/2205.14135", label: "FlashAttention (paper)" },
+    { url: "https://arxiv.org/abs/2305.18290", label: "Direct Preference Optimization (paper)" },
+    { url: "https://arxiv.org/abs/2211.17192", label: "Speculative decoding (paper)" },
+    { url: "https://huggingface.co/docs/peft/index", label: "Hugging Face PEFT / LoRA docs" },
+    { url: "https://arxiv.org/abs/2203.15556", label: "Chinchilla scaling laws (paper)" }
+  ],
+  [
+    { url: "https://hamel.dev/blog/posts/evals/", label: "Hamel Husain — Your AI product needs evals" },
+    { url: "https://en.wikipedia.org/wiki/Goodhart%27s_law", label: "Goodhart's law — when metrics become targets" },
+    { url: "https://experimentguide.com/", label: "Trustworthy Online Controlled Experiments (Kohavi)" },
+    { url: "https://a16z.com/the-new-business-of-ai-and-how-its-different-from-traditional-software/", label: "a16z — The new business of AI" },
+    { url: "https://www.anthropic.com/pricing", label: "Anthropic pricing — token cost structure" },
+    { url: "https://huyenchip.com/blog/", label: "Chip Huyen — AI engineering essays" },
+    { url: "https://martinfowler.com/articles/cd4ml.html", label: "Martin Fowler — CD for Machine Learning (shadow deploys)" },
+    { url: "https://pair.withgoogle.com/chapter/user-needs/", label: "Google PAIR — When AI is (not) the right solution" },
+    { url: "https://www.anthropic.com/research/building-effective-agents", label: "Anthropic — Building effective agents" },
+    { url: "https://sre.google/sre-book/embracing-risk/", label: "Google SRE — Error budgets" }
+  ],
+  [
+    { url: "https://www.pinecone.io/learn/hybrid-search-intro/", label: "Pinecone — Hybrid search (BM25 + dense)" },
+    { url: "https://arxiv.org/abs/2306.05685", label: "Judging LLM-as-a-Judge — MT-Bench biases (paper)" },
+    { url: "https://www.anthropic.com/research/building-effective-agents", label: "Anthropic — Building effective agents" },
+    { url: "https://simonwillison.net/series/prompt-injection/", label: "Simon Willison — Prompt injection series" },
+    { url: "https://docs.claude.com/en/docs/build-with-claude/prompt-caching", label: "Claude docs — Prompt caching" },
+    { url: "https://hamel.dev/blog/posts/evals/", label: "Hamel Husain — Evals & production monitoring" },
+    { url: "https://platform.openai.com/docs/guides/structured-outputs", label: "OpenAI docs — Structured Outputs" },
+    { url: "https://docs.claude.com/en/docs/build-with-claude/reduce-latency", label: "Claude docs — Reducing latency (TTFT vs total)" },
+    { url: "https://platform.openai.com/docs/guides/optimizing-llm-accuracy", label: "OpenAI — Optimizing LLM accuracy (fine-tuning tradeoffs)" },
+    { url: "https://genai.owasp.org/llm-top-10/", label: "OWASP Top 10 for LLM Applications" }
+  ],
+  [
+    { url: "https://www.microsoft.com/en-us/haxtoolkit/", label: "Microsoft HAX Toolkit — Human-AI interaction" },
+    { url: "https://pair.withgoogle.com/chapter/feedback-controls/", label: "Google PAIR — Feedback + Control" },
+    { url: "https://www.microsoft.com/en-us/research/publication/principles-of-mixed-initiative-user-interfaces/", label: "Horvitz — Mixed-initiative UI principles" },
+    { url: "https://pair.withgoogle.com/chapter/errors-failing/", label: "Google PAIR — Errors + Graceful Failure" },
+    { url: "https://pair.withgoogle.com/chapter/mental-models/", label: "Google PAIR — Mental Models" },
+    { url: "https://pair.withgoogle.com/chapter/feedback-controls/", label: "Google PAIR — Implicit & explicit feedback" },
+    { url: "https://www.shapeof.ai/", label: "Shape of AI — UX patterns for AI products" },
+    { url: "https://www.nngroup.com/articles/progress-indicators/", label: "NN/g — Progress indicators & perceived speed" },
+    { url: "https://pair.withgoogle.com/chapter/data-collection/", label: "Google PAIR — Data collection & user control" },
+    { url: "https://c2pa.org/", label: "C2PA — Content provenance standard" }
+  ]
+];
+
+/* ================= STATE ================= */
+let mcqAnswers = SECTIONS.map(s => s.questions.map(() => null)); // null | {sel:[...], ok:bool}
+let openAnswer = "";
+let missed = [];
+let practiceRound = 0;
+let practiceState = [];
+
+const $ = id => document.getElementById(id);
+
+/* ================= MAIN QUIZ ================= */
+$("startBtn").onclick = () => {
+  $("intro").classList.add("hidden");
+  $("quizView").classList.remove("hidden");
+  renderQuiz();
+  window.scrollTo(0, 0);
+};
+
+function renderQuiz() {
+  const body = $("quizBody");
+  body.innerHTML = "";
+  let globalNum = 0;
+
+  SECTIONS.forEach((s, si) => {
+    body.insertAdjacentHTML("beforeend",
+      `<div class="section-heading"><h2>${s.title}</h2><span class="pts">${s.questions.length} questions · ${s.points} points</span></div>`);
+    s.questions.forEach((q, qi) => {
+      globalNum++;
+      body.appendChild(buildMcqCard({
+        stem: q.q, options: q.options, answers: q.answers, explain: q.explain,
+        link: LINKS[si][qi], label: `Question ${globalNum}`,
+        onChecked: (sel, ok) => { mcqAnswers[si][qi] = { sel, ok }; updateBar(); }
+      }));
+    });
+  });
+
+  body.insertAdjacentHTML("beforeend",
+    `<div class="section-heading"><h2>${OPEN_QUESTION.title}</h2><span class="pts">1 question · ${OPEN_QUESTION.points} points (manually graded)</span></div>`);
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<div class="q-number">Question ${globalNum + 1} · ${OPEN_QUESTION.points} points</div>
+    <div class="q-text" style="white-space:pre-wrap;">${OPEN_QUESTION.q}</div>`;
+  const ta = document.createElement("textarea");
+  ta.placeholder = "Write your answer here…";
+  const wc = document.createElement("div");
+  wc.className = "word-count";
+  wc.textContent = "0 words";
+  ta.oninput = () => {
+    openAnswer = ta.value;
+    const words = openAnswer.trim() ? openAnswer.trim().split(/\s+/).length : 0;
+    wc.textContent = `${words} words`;
+    updateBar();
+  };
+  card.appendChild(ta);
+  card.appendChild(wc);
+  body.appendChild(card);
+
+  updateBar();
+}
+
+/* Multi-select MCQ card with per-question Check button. */
+function buildMcqCard({ stem, options, answers, explain, link, label, onChecked, optionOrder }) {
+  const order = optionOrder || options.map((_, i) => i);
+  const selected = new Set();   // original indexes
+  let locked = false;
+
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<div class="q-number">${label}<span class="multi-tag">select all that apply</span></div>
+    <div class="q-text">${stem}</div>`;
+
+  const optEls = [];
+  order.forEach((origIdx, displayIdx) => {
+    const div = document.createElement("div");
+    div.className = "option";
+    div.innerHTML = `<span class="opt-box"></span><span>${options[origIdx]}</span>`;
+    div.onclick = () => {
+      if (locked) return;
+      if (selected.has(origIdx)) { selected.delete(origIdx); div.classList.remove("selected"); div.querySelector(".opt-box").textContent = ""; }
+      else { selected.add(origIdx); div.classList.add("selected"); div.querySelector(".opt-box").textContent = "✓"; }
+      checkBtn.disabled = selected.size === 0;
+    };
+    card.appendChild(div);
+    optEls.push({ div, origIdx, displayIdx });
+  });
+
+  const row = document.createElement("div");
+  row.className = "check-row";
+  const checkBtn = document.createElement("button");
+  checkBtn.className = "check-btn";
+  checkBtn.textContent = "Check answer";
+  checkBtn.disabled = true;
+  const hint = document.createElement("span");
+  hint.className = "check-hint";
+  hint.textContent = "Pick one or more options, then check.";
+  row.appendChild(checkBtn);
+  row.appendChild(hint);
+  card.appendChild(row);
+
+  const exp = document.createElement("div");
+  exp.className = "explanation hidden";
+  const verdictEl = document.createElement("strong");
+  exp.appendChild(verdictEl);
+  exp.insertAdjacentHTML("beforeend", `<br>${explain}` +
+    (link ? `<br><a href="${link.url}" target="_blank" rel="noopener">📖 Read more: ${link.label}</a>` : ""));
+  card.appendChild(exp);
+
+  checkBtn.onclick = () => {
+    if (locked || selected.size === 0) return;
+    locked = true;
+    checkBtn.disabled = true;
+    hint.textContent = "";
+
+    let exact = true;
+    const correctLetters = [];
+    optEls.forEach(({ div, origIdx, displayIdx }) => {
+      const isAns = answers.includes(origIdx);
+      const isSel = selected.has(origIdx);
+      div.classList.add("locked");
+      div.classList.remove("selected");
+      if (isAns) correctLetters.push(String.fromCharCode(65 + displayIdx));
+      if (isAns && isSel) { div.classList.add("correct"); div.querySelector(".opt-box").textContent = "✓"; }
+      else if (isAns && !isSel) { div.classList.add("missed"); div.querySelector(".opt-box").textContent = "•"; exact = false; }
+      else if (!isAns && isSel) { div.classList.add("wrong"); div.querySelector(".opt-box").textContent = "✕"; exact = false; }
+      else { div.querySelector(".opt-box").textContent = ""; }
+    });
+
+    verdictEl.textContent = exact
+      ? "✅ Correct — exact match."
+      : `❌ Not quite. Correct set: ${correctLetters.sort().join(", ")} (solid green = you got it, dashed green = you missed it, red = shouldn't be selected).`;
+    exp.classList.remove("hidden");
+    onChecked([...selected], exact);
+  };
+
+  return card;
+}
+
+function updateBar() {
+  const totalMcq = SECTIONS.reduce((n, s) => n + s.questions.length, 0);
+  const done = mcqAnswers.flat().filter(a => a !== null).length;
+  $("barSub").textContent = `${done} / ${totalMcq} MCQs checked · open-ended ${openAnswer.trim() ? "in progress" : "not started"}`;
+}
+
+/* ================= FINISH / RESULTS ================= */
+$("finishBtn").onclick = () => {
+  const unanswered = mcqAnswers.flat().filter(a => a === null).length + (openAnswer.trim() ? 0 : 1);
+  if (unanswered > 0 && !confirm(`You have ${unanswered} unchecked/unanswered question(s). Finish anyway?`)) return;
+  showResults();
+};
+
+function showResults() {
+  $("quizView").classList.add("hidden");
+  $("practiceView").classList.add("hidden");
+  $("practiceResults").classList.add("hidden");
+  $("results").classList.remove("hidden");
+  window.scrollTo(0, 0);
+
+  let mcqTotal = 0, mcqMax = 0;
+  const sectionScoresEl = $("sectionScores");
+  sectionScoresEl.innerHTML = "";
+  missed = [];
+  SECTIONS.forEach((s, si) => {
+    let score = 0;
+    s.questions.forEach((q, qi) => {
+      const a = mcqAnswers[si][qi];
+      if (a && a.ok) score++;
+      else missed.push({ si, qi });
+    });
+    mcqTotal += score; mcqMax += s.points;
+    sectionScoresEl.insertAdjacentHTML("beforeend",
+      `<div class="section-score"><span>${s.title}</span><strong>${score} / ${s.points}</strong></div>`);
+  });
+  sectionScoresEl.insertAdjacentHTML("beforeend",
+    `<div class="section-score"><span>${OPEN_QUESTION.title}</span><strong>— / ${OPEN_QUESTION.points} (manual grading)</strong></div>`);
+
+  $("scoreBig").textContent = `${mcqTotal} / ${mcqMax}`;
+  const pct = Math.round((mcqTotal / mcqMax) * 100);
+  let verdict;
+  if (pct >= 85) verdict = "Excellent — senior-level command of LLM systems and product practice.";
+  else if (pct >= 65) verdict = "Strong — solid senior fundamentals with specific gaps worth probing.";
+  else if (pct >= 40) verdict = "Mixed — knows the landscape but depth is uneven (note: exact-match scoring is strict).";
+  else verdict = "Below bar for a senior role — fundamentals need development.";
+  $("verdict").textContent = `MCQ score: ${pct}% (exact-match scoring) · ${verdict} Final total = MCQ score + open-ended grade (max 70).`;
+
+  const cta = $("practiceCta");
+  cta.innerHTML = missed.length
+    ? `<button id="startPracticeBtn">🔁 Practice the ${missed.length} question${missed.length === 1 ? "" : "s"} you missed</button>`
+    : `<span style="color:var(--correct); font-weight:600;">🎉 Perfect MCQ score — nothing to re-practice!</span>`;
+  if (missed.length) $("startPracticeBtn").onclick = () => { practiceRound = 0; startPractice(); };
+
+  $("openAnswerDisplay").textContent = openAnswer.trim() || "(No answer submitted)";
+
+  const review = $("review");
+  review.innerHTML = "";
+  SECTIONS.forEach((s, si) => {
+    const det = document.createElement("details");
+    const score = s.questions.filter((q, qi) => mcqAnswers[si][qi] && mcqAnswers[si][qi].ok).length;
+    det.innerHTML = `<summary>${s.title} — ${score}/${s.points}</summary>`;
+    s.questions.forEach((q, qi) => {
+      const a = mcqAnswers[si][qi];
+      const ok = a && a.ok;
+      const div = document.createElement("div");
+      div.className = "review-q";
+      const yourSel = a ? a.sel.map(i => q.options[i]).join(" · ") : null;
+      const correctTxt = q.answers.map(i => q.options[i]).join(" · ");
+      div.innerHTML = `
+        <span class="pill ${!a ? "skip" : ok ? "ok" : "bad"}">${!a ? "Skipped" : ok ? "Correct" : "Wrong"}</span>
+        <strong>Q${qi + 1}.</strong> ${q.q}<br>
+        ${a && !ok ? `<span style="color:var(--wrong);">Your selection: ${yourSel}</span><br>` : ""}
+        <span style="color:var(--correct);">Correct set: ${correctTxt}</span>
+        <div class="explanation">${q.explain}<br><a href="${LINKS[si][qi].url}" target="_blank" rel="noopener">📖 Read more: ${LINKS[si][qi].label}</a></div>`;
+      det.appendChild(div);
+    });
+    review.appendChild(det);
+  });
+}
+
+/* ================= PRACTICE ROUNDS ================= */
+function shuffledIdx(n) {
+  const arr = Array.from({ length: n }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startPractice() {
+  practiceRound++;
+  practiceState = missed.map(m => ({ ...m, correct: null }));
+  $("results").classList.add("hidden");
+  $("practiceResults").classList.add("hidden");
+  $("practiceView").classList.remove("hidden");
+  $("roundNum").textContent = practiceRound;
+  $("practiceSub").textContent = `${practiceState.length} question${practiceState.length === 1 ? "" : "s"} to retry`;
+  window.scrollTo(0, 0);
+
+  const order = shuffledIdx(practiceState.length);
+  const body = $("practiceBody");
+  body.innerHTML = "";
+  order.forEach((pi, displayIdx) => {
+    const item = practiceState[pi];
+    const q = SECTIONS[item.si].questions[item.qi];
+    const stem = practiceRound % 2 === 1 ? q.vq : q.q;
+    body.appendChild(buildMcqCard({
+      stem,
+      options: q.options,
+      answers: q.answers,
+      explain: q.explain,
+      link: LINKS[item.si][item.qi],
+      label: `Practice Question ${displayIdx + 1}`,
+      optionOrder: shuffledIdx(q.options.length),
+      onChecked: (sel, ok) => { item.correct = ok; updatePracticeSub(); }
+    }));
+  });
+}
+
+function updatePracticeSub() {
+  const done = practiceState.filter(p => p.correct !== null).length;
+  $("practiceSub").textContent = `${done} / ${practiceState.length} checked`;
+}
+
+$("finishPracticeBtn").onclick = () => {
+  const unanswered = practiceState.filter(p => p.correct === null).length;
+  if (unanswered > 0 && !confirm(`You have ${unanswered} unchecked question(s). Finish the practice round anyway?`)) return;
+  showPracticeResults();
+};
+
+function showPracticeResults() {
+  $("practiceView").classList.add("hidden");
+  $("practiceResults").classList.remove("hidden");
+  window.scrollTo(0, 0);
+
+  const fixed = practiceState.filter(p => p.correct === true);
+  const stillWrong = practiceState.filter(p => p.correct !== true);
+  missed = stillWrong.map(p => ({ si: p.si, qi: p.qi }));
+
+  $("practiceScore").textContent = `${fixed.length} / ${practiceState.length}`;
+  $("practiceVerdict").textContent = stillWrong.length
+    ? `Nice progress — ${fixed.length} cleared. ${stillWrong.length} question${stillWrong.length === 1 ? "" : "s"} still need${stillWrong.length === 1 ? "s" : ""} work.`
+    : "🎉 All missed questions cleared. Topics mastered!";
+
+  const againBtn = $("practiceAgainBtn");
+  if (stillWrong.length) {
+    againBtn.classList.remove("hidden");
+    againBtn.textContent = `Practice Remaining ${stillWrong.length} Question${stillWrong.length === 1 ? "" : "s"}`;
+    againBtn.onclick = () => startPractice();
+  } else {
+    againBtn.classList.add("hidden");
+  }
+}
+
+$("backToResultsBtn").onclick = () => {
+  $("practiceResults").classList.add("hidden");
+  $("results").classList.remove("hidden");
+  const cta = $("practiceCta");
+  cta.innerHTML = missed.length
+    ? `<button id="startPracticeBtn">🔁 Practice the ${missed.length} question${missed.length === 1 ? "" : "s"} still missed</button>`
+    : `<span style="color:var(--correct); font-weight:600;">🎉 All missed questions cleared in practice!</span>`;
+  if (missed.length) $("startPracticeBtn").onclick = () => startPractice();
+  window.scrollTo(0, 0);
+};
+
+/* ================= RESTART ================= */
+$("restartBtn").onclick = () => {
+  mcqAnswers = SECTIONS.map(s => s.questions.map(() => null));
+  openAnswer = "";
+  missed = [];
+  practiceRound = 0;
+  $("results").classList.add("hidden");
+  $("intro").classList.remove("hidden");
+  window.scrollTo(0, 0);
+};
+</script>
+</body>
+</html>

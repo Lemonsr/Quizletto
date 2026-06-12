@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Technology &amp; Concepts — Graph</title>
+<style>
+  :root {
+    --bg: #1e1e22;
+    --panel: #26262c;
+    --panel-border: #34343c;
+    --ink: #dcddde;
+    --muted: #8a8a94;
+    --faint: #5a5a64;
+    --accent: #a78bfa;
+    --accent-dim: #7c6bb8;
+    --hit: #e0af68;
+    --node: #9d9daa;
+    --node-center: #c4b5fd;
+    --edge: #3d3d46;
+    --edge-lit: #6d6d7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(30,30,34,.92); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--panel-border);
+    padding: 10px 18px; display: flex; align-items: center; gap: 14px;
+  }
+  .topbar h1 { font-size: 14px; margin: 0; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .topbar a.backlink { color: var(--accent); font-size: 12.5px; text-decoration: none; white-space: nowrap; margin-left: auto; }
+  .topbar a.backlink:hover { text-decoration: underline; }
+
+  .searchbox { position: relative; flex: 1; min-width: 180px; max-width: 340px; }
+  .searchbox input {
+    width: 100%; padding: 7px 30px 7px 30px;
+    border: 1px solid var(--panel-border); border-radius: 6px; font-size: 13px;
+    background: var(--panel); color: var(--ink);
+  }
+  .searchbox input::placeholder { color: var(--faint); }
+  .searchbox input:focus { outline: 1px solid var(--accent-dim); border-color: var(--accent-dim); }
+  .searchbox .icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 12px; }
+  .searchbox .clear {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    border: none; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; display: none;
+  }
+  .search-results {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); max-height: 280px; overflow-y: auto; display: none;
+  }
+  .search-results .result { padding: 9px 12px; cursor: pointer; font-size: 13px; line-height: 1.4; }
+  .search-results .result:hover { background: #30303a; }
+  .search-results .result .crumb { color: var(--muted); font-size: 11px; }
+  .search-results .result mark { background: none; color: var(--hit); }
+  .search-results .none { padding: 11px 12px; color: var(--muted); font-size: 12.5px; }
+  .match-count { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+  /* ---------- Graph ---------- */
+  .graph-outer { position: absolute; inset: 0; overflow: auto; cursor: grab; }
+  .graph-outer.dragging { cursor: grabbing; }
+  svg.graph { display: block; }
+
+  .edge { stroke: var(--edge); stroke-width: 1.2; transition: stroke .2s, opacity .25s; }
+  .edge.lit { stroke: var(--edge-lit); stroke-width: 1.6; }
+
+  .gnode { cursor: pointer; }
+  .gnode circle {
+    fill: var(--node); stroke: none;
+    transition: r .15s, fill .2s, opacity .25s;
+  }
+  .gnode.center circle { fill: var(--node-center); }
+  .gnode text {
+    fill: var(--muted); font-size: 11px; text-anchor: middle;
+    pointer-events: none; transition: fill .2s, opacity .25s;
+  }
+  .gnode.center text { font-size: 12px; fill: var(--ink); font-weight: 600; }
+  .gnode:hover circle, .gnode.selected circle { fill: var(--accent); }
+  .gnode:hover text, .gnode.selected text { fill: var(--ink); }
+
+  /* neighbor-highlight (Obsidian hover behavior) */
+  svg.graph.focusing .gnode:not(.lit) circle,
+  svg.graph.focusing .gnode:not(.lit) text { opacity: .18; }
+  svg.graph.focusing .edge:not(.lit) { opacity: .12; }
+
+  /* search dim */
+  svg.graph.searching .gnode:not(.hit) circle,
+  svg.graph.searching .gnode:not(.hit) text { opacity: .15; }
+  svg.graph.searching .edge { opacity: .12; }
+  .gnode.hit circle { fill: var(--hit); }
+  .gnode.hit text { fill: var(--hit); }
+
+  .gnode.flash circle { animation: pulse 1.4s ease-out; }
+  @keyframes pulse {
+    0% { stroke: var(--accent); stroke-width: 14; stroke-opacity: .6; }
+    100% { stroke-width: 0; stroke-opacity: 0; }
+  }
+
+  /* ---------- Side panel ---------- */
+  .side {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 360px; max-width: 92vw;
+    background: var(--panel); border-left: 1px solid var(--panel-border);
+    z-index: 90; padding: 64px 22px 24px;
+    transform: translateX(100%); transition: transform .25s ease;
+    overflow-y: auto;
+  }
+  .side.open { transform: translateX(0); }
+  .side .close {
+    position: absolute; top: 56px; right: 14px;
+    border: none; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 8px;
+  }
+  .side .close:hover { color: var(--ink); }
+  .side .crumb { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .side h2 { font-size: 19px; margin: 0 0 14px; font-weight: 650; }
+  .side .body { font-size: 13.5px; line-height: 1.65; color: var(--ink); }
+  .side .body .wikilink {
+    color: var(--accent); cursor: pointer; border-bottom: 1px dotted var(--accent-dim);
+  }
+  .side .body .wikilink:hover { color: #c4b5fd; border-bottom-style: solid; }
+  .side .readmore {
+    display: inline-block; margin-top: 16px; font-size: 13px; color: var(--accent);
+    text-decoration: none; font-weight: 600;
+  }
+  .side .readmore:hover { text-decoration: underline; }
+  .side .linked { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
+  .side .linked h3 { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px; }
+  .side .linked .chip {
+    display: inline-block; background: #30303a; color: var(--ink);
+    font-size: 12px; border-radius: 6px; padding: 4px 10px; margin: 0 6px 6px 0; cursor: pointer;
+    border: 1px solid var(--panel-border);
+  }
+  .side .linked .chip:hover { border-color: var(--accent-dim); color: var(--accent); }
+  .side .child-list { list-style: none; padding: 0; margin: 0; }
+  .side .child-list li { margin-bottom: 6px; }
+  .side .child-list .wikilink { font-size: 13.5px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>LLM Technology &amp; Concepts</h1>
+  <div class="searchbox">
+    <span class="icon">🔍</span>
+    <input id="search" type="text" placeholder="Search concepts…" autocomplete="off">
+    <button class="clear" id="clearBtn" title="Clear">✕</button>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+  <span class="match-count" id="matchCount"></span>
+  <a class="backlink" href="index.html">← Back to quiz</a>
+</div>
+
+<div class="graph-outer" id="graphOuter">
+  <svg class="graph" id="graph" width="1800" height="1200"></svg>
+</div>
+
+<div class="side" id="side">
+  <button class="close" id="sideClose" title="Close">✕</button>
+  <div class="crumb" id="sideCrumb"></div>
+  <h2 id="sideTitle"></h2>
+  <div class="body" id="sideBody"></div>
+  <a class="readmore" id="sideLink" href="#" target="_blank" rel="noopener"></a>
+  <div class="linked" id="sideLinked"></div>
+</div>
+
+<script>
+/* =================================================================
+   DATA — explanations use [[id|display text]] (or [[id]]) wikilinks
+   that become clickable cross-references in the side panel.
+   ================================================================= */
+const CENTER = {
+  id: "__center",
+  title: "LLM Technology & Concepts",
+  explain: "How large language models are built, trained, served, and used — from [[attention]] and [[moe]] through [[baseinstruct|RLHF/DPO]], [[lora]], and [[scaling|scaling laws]], to serving machinery like the [[kvcache]], [[quant|quantization]], and [[specdec|speculative decoding]], down to everyday concepts: [[tokens]], [[embeddings]], [[context]], [[fewshot]], [[hallucination]]."
+};
+
+const BRANCHES = [
+  {
+    id: "b_arch", title: "Architecture & Attention", angle: -135,
+    children: [
+      {
+        id: "attention", title: "Transformer & Self-Attention",
+        keywords: ["transformer", "attention", "self-attention", "architecture", "quadratic", "parallel", "rnn"],
+        explain: "Self-attention lets every [[tokens|token]] weigh its relevance to every other token in parallel — the mechanism behind long-range understanding, and the reason compute grows quadratically with sequence length (see [[flashattn|attention efficiency]] and [[longcontext|long-context behavior]]).",
+        link: { url: "https://jalammar.github.io/illustrated-transformer/", label: "The Illustrated Transformer (Jay Alammar)" }
+      },
+      {
+        id: "moe", title: "Mixture of Experts (MoE)",
+        keywords: ["moe", "mixture of experts", "sparse", "router", "active parameters", "total parameters", "load balancing"],
+        explain: "Sparse architectures route each [[tokens|token]] to a subset of expert sub-networks: compute tracks 'active' parameters while memory tracks total parameters — all experts must stay resident to serve. Router behavior complicates training and batching, and contributes to the nondeterminism seen even at temperature 0 ([[sampling]]).",
+        link: { url: "https://huggingface.co/blog/moe", label: "Mixture of Experts Explained (Hugging Face)" }
+      },
+      {
+        id: "flashattn", title: "Attention Efficiency (FlashAttention)",
+        keywords: ["flashattention", "io-aware", "exact attention", "sliding window", "sparse attention", "linear attention", "kernel"],
+        explain: "FlashAttention computes exact [[attention]] with IO-aware tiling — it cuts memory traffic, not the O(n²) compute. Sliding-window and sparse/linear variants DO change complexity, but by restricting which tokens see which — a quality tradeoff on globally-dependent tasks. Key machinery behind practical [[longcontext|long contexts]].",
+        link: { url: "https://arxiv.org/abs/2205.14135", label: "FlashAttention (paper)" }
+      },
+      {
+        id: "longcontext", title: "Long-Context Behavior",
+        keywords: ["long context", "lost in the middle", "rope", "position encoding", "needle in haystack", "context extension"],
+        explain: "Effective use of [[context|context]] degrades before the advertised maximum — models recall the middle of long prompts worst ('lost in the middle'). Position-encoding extension (RoPE scaling) stretches trained lengths at some quality cost, and quadratic [[attention]] makes very long prompts expensive ([[inference]]). Needle tests measure recall, not reasoning — retrieval via [[embeddings]] often beats prompt-stuffing.",
+        link: { url: "https://arxiv.org/abs/2307.03172", label: "Lost in the Middle (paper)" }
+      }
+    ]
+  },
+  {
+    id: "b_train", title: "Training & Adaptation", angle: -45,
+    children: [
+      {
+        id: "baseinstruct", title: "Post-Training: RLHF & DPO",
+        keywords: ["base model", "instruct", "rlhf", "dpo", "reward model", "preference", "alignment", "ppo"],
+        explain: "Base models just continue text; post-training turns them into assistants. Classic RLHF trains a separate reward model from preference pairs and optimizes against it with RL; DPO collapses this into a direct loss on the pairs — no reward model, no RL loop. Both live or die by preference-data quality, and the reward model is never merged into the deployed model.",
+        link: { url: "https://arxiv.org/abs/2305.18290", label: "Direct Preference Optimization (paper)" }
+      },
+      {
+        id: "lora", title: "LoRA & PEFT",
+        keywords: ["lora", "peft", "adapter", "low-rank", "fine-tuning", "frozen", "multi-tenant", "merge"],
+        explain: "Parameter-efficient fine-tuning trains small low-rank adapters while the base stays frozen — megabyte-scale artifacts that can be merged in (zero overhead) or hot-swapped over one shared base for multi-tenant serving. It cuts training cost, not [[inference|per-token inference cost]], and narrow tuning still risks catastrophic forgetting — evaluate general skills, not just the target task.",
+        link: { url: "https://huggingface.co/docs/peft/index", label: "Hugging Face PEFT / LoRA docs" }
+      },
+      {
+        id: "scaling", title: "Scaling Laws (Chinchilla)",
+        keywords: ["scaling laws", "chinchilla", "compute optimal", "tokens per parameter", "overtraining", "power law", "emergent"],
+        explain: "Pretraining loss falls as a predictable power law in compute; Chinchilla showed params and training [[tokens]] should scale together (~20 tokens/param) for training-compute efficiency. Modern twist: deliberately 'overtrained' smaller models, because [[inference]] cost dominates a deployed model's lifetime economics. Loss is predictable — specific emergent capabilities are not.",
+        link: { url: "https://arxiv.org/abs/2203.15556", label: "Chinchilla scaling laws (paper)" }
+      },
+      {
+        id: "cutoff", title: "Knowledge Cutoff",
+        keywords: ["knowledge cutoff", "training data", "date", "recent events", "stale", "retrieval"],
+        explain: "Weights encode training data, which stops at a collection date — post-cutoff questions are a classic [[hallucination]] trigger. Newer facts must arrive at runtime via retrieval over [[embeddings]] or directly in the [[context|context window]]; fine-tuning ([[lora]]) is an unreliable way to inject facts.",
+        link: { url: "https://docs.claude.com/en/docs/about-claude/models/overview", label: "Claude docs — Models & training cutoffs" }
+      }
+    ]
+  },
+  {
+    id: "b_serve", title: "Inference & Serving", angle: 135,
+    children: [
+      {
+        id: "kvcache", title: "KV Cache",
+        keywords: ["kv cache", "keys", "values", "incremental decoding", "memory", "prefix caching", "prompt caching"],
+        explain: "Stores the [[attention]] keys/values of previous [[tokens]] so decoding is incremental instead of recomputing the whole prefix — exact, no quality loss. Its memory grows with sequence length × batch, often the binding constraint for [[longcontext|long contexts]]. Provider prompt/prefix caching builds on the same idea: identical prefixes (static content first!) get reused across requests, cutting cost and TTFT ([[inference]]).",
+        link: { url: "https://huggingface.co/docs/transformers/kv_cache", label: "Hugging Face — KV cache explained" }
+      },
+      {
+        id: "quant", title: "Quantization",
+        keywords: ["quantization", "int8", "int4", "precision", "memory footprint", "post-training", "gguf"],
+        explain: "Lowers numeric precision of weights (INT8/INT4) — same parameter count, much smaller memory footprint, often faster [[inference]], and models become deployable on hardware that couldn't hold full precision. Quality loss is usually modest but task-dependent (reasoning and long-tail knowledge degrade first) — re-run your evals on the quantized variant.",
+        link: { url: "https://huggingface.co/docs/optimum/concept_guides/quantization", label: "Hugging Face — Quantization concepts" }
+      },
+      {
+        id: "specdec", title: "Speculative Decoding",
+        keywords: ["speculative decoding", "draft model", "verification", "acceptance rate", "latency", "rejection sampling"],
+        explain: "A small draft model proposes several [[tokens]]; the large model verifies them in one parallel pass, with rejection sampling provably preserving the big model's output distribution. It's a latency optimization that usually spends MORE total compute ([[inference]]) to finish sooner — payoff depends on the draft's acceptance rate, which varies by domain.",
+        link: { url: "https://arxiv.org/abs/2211.17192", label: "Speculative decoding (paper)" }
+      },
+      {
+        id: "inference", title: "Inference Cost & Latency",
+        keywords: ["cost", "latency", "ttft", "autoregressive", "output tokens", "billing", "streaming", "routing"],
+        explain: "Input and output [[tokens]] are billed (output more), and autoregressive generation makes output length drive total time. Time-to-first-token and total time need separate levers: streaming, [[kvcache|prompt caching]], and shorter prompts for TTFT; concise outputs, [[quant|quantization]], [[specdec|speculative decoding]], parallel calls, and model routing for the rest.",
+        link: { url: "https://docs.claude.com/en/docs/build-with-claude/reduce-latency", label: "Claude docs — Reducing latency" }
+      },
+      {
+        id: "sampling", title: "Sampling & (Non)Determinism",
+        keywords: ["temperature", "top-p", "sampling", "greedy", "argmax", "nondeterminism", "floating point", "batching"],
+        explain: "Temperature scales the [[tokens|token]] probability distribution; temperature 0 means argmax, not sampling — yet outputs can STILL vary: floating-point accumulation order shifts with batching/kernels and can flip near-tied logits, [[moe|MoE routing]] interacts with batch composition, and unpinned model versions change behavior outright. High temperature raises diversity and [[hallucination]] risk.",
+        link: { url: "https://huggingface.co/blog/how-to-generate", label: "Decoding strategies (Hugging Face)" }
+      }
+    ]
+  },
+  {
+    id: "b_use", title: "Using LLMs", angle: 45,
+    children: [
+      {
+        id: "tokens", title: "Tokens & Tokenization",
+        keywords: ["token", "tokenizer", "subword", "vocabulary", "pricing", "billing"],
+        explain: "Subword units (~4 chars of English) — the atoms of LLM processing. Pricing and [[inference|latency]] scale with token count, the [[context|context window]] is a token budget, and [[sampling]] operates over the token probability distribution.",
+        link: { url: "https://huggingface.co/learn/llm-course/chapter2/4", label: "Hugging Face LLM Course — Tokenizers" }
+      },
+      {
+        id: "embeddings", title: "Embeddings & Retrieval",
+        keywords: ["embedding", "vector", "semantic", "similarity", "rag", "retrieval", "hybrid search", "reranking"],
+        explain: "Vectors where semantic similarity becomes geometric closeness — the engine of RAG: ground answers in retrieved sources to fight [[hallucination]] and work around the [[cutoff|knowledge cutoff]]. Senior gotchas: domain-mismatched embeddings fail silently, exact terms/IDs need hybrid search (BM25 + dense), and rerankers buy precision cheaply.",
+        link: { url: "https://www.pinecone.io/learn/hybrid-search-intro/", label: "Pinecone — Hybrid search (BM25 + dense)" }
+      },
+      {
+        id: "context", title: "Context Window",
+        keywords: ["context window", "working memory", "limit", "token budget", "system prompt", "history"],
+        explain: "The per-request token budget: system prompt, history, retrieved docs ([[embeddings|RAG]]), and [[fewshot|few-shot examples]] all compete for it. Bigger contexts raise [[inference|cost/latency]] and [[kvcache|KV-cache memory]], and effective quality degrades before the maximum ([[longcontext|lost in the middle]]).",
+        link: { url: "https://docs.claude.com/en/docs/build-with-claude/context-windows", label: "Claude docs — Context windows" }
+      },
+      {
+        id: "fewshot", title: "Few-Shot Prompting",
+        keywords: ["few-shot", "in-context learning", "examples", "prompt", "zero-shot"],
+        explain: "Worked input→output examples in the prompt teach the task pattern 'in context' — no weight updates ([[lora|unlike fine-tuning]]). Each example consumes [[context|context budget]] and adds [[inference|token cost]]; static examples placed first also maximize [[kvcache|prompt-cache]] hits.",
+        link: { url: "https://www.promptingguide.ai/techniques/fewshot", label: "Prompt Engineering Guide — Few-shot prompting" }
+      },
+      {
+        id: "hallucination", title: "Hallucination",
+        keywords: ["hallucination", "fabrication", "confident", "factuality", "grounding", "mitigation"],
+        explain: "Confident generation of plausible-but-false content — likely-sounding [[tokens]] rather than verified facts. Risk rises with post-[[cutoff]] questions and high [[sampling|temperature]]. First-line mitigation is grounding via [[embeddings|retrieval]] into the [[context|context window]], with instructions to answer only from the provided sources.",
+        link: { url: "https://lilianweng.github.io/posts/2024-07-07-hallucination/", label: "Extrinsic Hallucinations in LLMs (Lilian Weng)" }
+      }
+    ]
+  }
+];
+
+/* =================== Build indexes =================== */
+const nodes = {};               // id -> {id,title,explain,link?,keywords?,kind,branch?}
+nodes[CENTER.id] = { ...CENTER, kind: "center" };
+BRANCHES.forEach(b => {
+  nodes[b.id] = { id: b.id, title: b.title, kind: "branch", children: b.children.map(c => c.id),
+    explain: b.title + " — " + b.children.map(c => `[[${c.id}]]`).join(" · ") };
+  b.children.forEach(c => { nodes[c.id] = { ...c, kind: "leaf", branch: b }; });
+});
+
+const WIKILINK_RE = /\[\[([a-z_]+)(?:\|([^\]]+))?\]\]/g;
+
+function refsOf(id) {
+  const out = new Set();
+  const src = nodes[id].explain || "";
+  let m; WIKILINK_RE.lastIndex = 0;
+  while ((m = WIKILINK_RE.exec(src)) !== null) {
+    if (nodes[m[1]] && m[1] !== id && nodes[m[1]].kind === "leaf") out.add(m[1]);
+  }
+  return [...out];
+}
+function backRefsOf(id) {
+  return Object.keys(nodes).filter(k => nodes[k].kind === "leaf" && k !== id && refsOf(k).includes(id));
+}
+
+/* =================== Layout =================== */
+const CX = 900, CY = 600, BRANCH_R = 280, LEAF_R = 270, FAN = 95;
+const pos = {};
+pos[CENTER.id] = { x: CX, y: CY };
+BRANCHES.forEach(b => {
+  const a = b.angle * Math.PI / 180;
+  const bx = CX + BRANCH_R * Math.cos(a), by = CY + BRANCH_R * Math.sin(a);
+  pos[b.id] = { x: bx, y: by };
+  const n = b.children.length;
+  b.children.forEach((c, i) => {
+    const off = n === 1 ? 0 : (i / (n - 1) - 0.5) * FAN;
+    const ca = (b.angle + off) * Math.PI / 180;
+    pos[c.id] = { x: bx + LEAF_R * Math.cos(ca), y: by + LEAF_R * Math.sin(ca) };
+  });
+});
+
+/* =================== Edges (tree + derived wikilink cross-refs) =================== */
+const edges = [];
+BRANCHES.forEach(b => {
+  edges.push([CENTER.id, b.id]);
+  b.children.forEach(c => edges.push([b.id, c.id]));
+});
+const seenPair = new Set(edges.map(e => e.join("|")));
+Object.keys(nodes).forEach(id => {
+  if (nodes[id].kind !== "leaf") return;
+  refsOf(id).forEach(t => {
+    const key = [id, t].sort().join("|");
+    if (!seenPair.has(key)) { seenPair.add(key); edges.push([id, t]); }
+  });
+});
+const adjacency = {};
+edges.forEach(([a, b2]) => {
+  (adjacency[a] = adjacency[a] || new Set()).add(b2);
+  (adjacency[b2] = adjacency[b2] || new Set()).add(a);
+});
+
+/* =================== Render SVG =================== */
+const svg = document.getElementById("graph");
+const SVGNS = "http://www.w3.org/2000/svg";
+const edgeEls = [];   // {el, a, b}
+const nodeEls = {};   // id -> g element
+
+edges.forEach(([a, b2]) => {
+  const line = document.createElementNS(SVGNS, "line");
+  line.setAttribute("class", "edge");
+  line.setAttribute("x1", pos[a].x); line.setAttribute("y1", pos[a].y);
+  line.setAttribute("x2", pos[b2].x); line.setAttribute("y2", pos[b2].y);
+  svg.appendChild(line);
+  edgeEls.push({ el: line, a, b: b2 });
+});
+
+Object.values(nodes).forEach(n => {
+  const g = document.createElementNS(SVGNS, "g");
+  g.setAttribute("class", "gnode " + n.kind);
+  g.dataset.id = n.id;
+  const r = n.kind === "center" ? 14 : n.kind === "branch" ? 9 : 6.5;
+  const c = document.createElementNS(SVGNS, "circle");
+  c.setAttribute("cx", pos[n.id].x); c.setAttribute("cy", pos[n.id].y); c.setAttribute("r", r);
+  g.appendChild(c);
+  const t = document.createElementNS(SVGNS, "text");
+  t.setAttribute("x", pos[n.id].x); t.setAttribute("y", pos[n.id].y + r + 15);
+  t.textContent = n.title;
+  g.appendChild(t);
+  g.addEventListener("click", () => openPanel(n.id));
+  g.addEventListener("mouseenter", () => focusNeighborhood(n.id));
+  g.addEventListener("mouseleave", () => unfocus());
+  svg.appendChild(g);
+  nodeEls[n.id] = g;
+});
+
+/* =================== Neighborhood highlight (Obsidian hover) =================== */
+let selectedId = null;
+function focusNeighborhood(id) {
+  if (svg.classList.contains("searching")) return;
+  svg.classList.add("focusing");
+  const hood = new Set([id, ...(adjacency[id] || [])]);
+  Object.entries(nodeEls).forEach(([nid, el]) => el.classList.toggle("lit", hood.has(nid)));
+  edgeEls.forEach(({ el, a, b }) => el.classList.toggle("lit", a === id || b === id));
+}
+function unfocus() {
+  if (selectedId) { focusNeighborhood(selectedId); return; }
+  svg.classList.remove("focusing");
+  Object.values(nodeEls).forEach(el => el.classList.remove("lit"));
+  edgeEls.forEach(({ el }) => el.classList.remove("lit"));
+}
+
+/* =================== Side panel =================== */
+const side = document.getElementById("side");
+
+function renderWikilinks(text) {
+  return text.replace(WIKILINK_RE, (m, id, label) => {
+    if (!nodes[id]) return label || id;
+    return `<span class="wikilink" data-target="${id}">${label || nodes[id].title}</span>`;
+  });
+}
+
+function openPanel(id) {
+  const n = nodes[id];
+  selectedId = id;
+  Object.values(nodeEls).forEach(el => el.classList.remove("selected"));
+  nodeEls[id].classList.add("selected");
+  focusNeighborhood(id);
+
+  document.getElementById("sideCrumb").textContent =
+    n.kind === "leaf" ? n.branch.title : n.kind === "branch" ? "Branch" : "Map root";
+  document.getElementById("sideTitle").textContent = n.title;
+  document.getElementById("sideBody").innerHTML = renderWikilinks(n.explain || "");
+
+  const linkEl = document.getElementById("sideLink");
+  if (n.link) { linkEl.style.display = "inline-block"; linkEl.href = n.link.url; linkEl.textContent = "📖 " + n.link.label; }
+  else linkEl.style.display = "none";
+
+  const linkedEl = document.getElementById("sideLinked");
+  if (n.kind === "leaf") {
+    const out = refsOf(id), inc = backRefsOf(id);
+    const all = [...new Set([...out, ...inc])];
+    linkedEl.innerHTML = all.length
+      ? `<h3>Linked concepts</h3>` + all.map(t => `<span class="chip" data-target="${t}">${nodes[t].title}</span>`).join("")
+      : "";
+  } else {
+    linkedEl.innerHTML = "";
+  }
+
+  side.querySelectorAll("[data-target]").forEach(el => {
+    el.onclick = () => { const t = el.dataset.target; openPanel(t); flash(t); };
+  });
+
+  side.classList.add("open");
+}
+
+document.getElementById("sideClose").onclick = () => {
+  side.classList.remove("open");
+  selectedId = null;
+  Object.values(nodeEls).forEach(el => el.classList.remove("selected"));
+  unfocus();
+};
+
+function flash(id) {
+  const el = nodeEls[id];
+  el.classList.remove("flash"); void el.getBoundingClientRect(); el.classList.add("flash");
+  scrollToNode(id);
+}
+
+const outer = document.getElementById("graphOuter");
+function scrollToNode(id) {
+  const p = pos[id];
+  outer.scrollTo({
+    left: p.x - (outer.clientWidth - 360) / 2,   // account for the side panel
+    top: p.y - outer.clientHeight / 2,
+    behavior: "smooth"
+  });
+}
+
+/* =================== Search =================== */
+const searchInput = document.getElementById("search");
+const resultsBox = document.getElementById("searchResults");
+const matchCount = document.getElementById("matchCount");
+const clearBtn = document.getElementById("clearBtn");
+
+function doSearch(qRaw) {
+  const q = qRaw.trim().toLowerCase();
+  clearBtn.style.display = q ? "block" : "none";
+  if (!q) {
+    svg.classList.remove("searching");
+    Object.values(nodeEls).forEach(el => el.classList.remove("hit"));
+    resultsBox.style.display = "none";
+    matchCount.textContent = "";
+    unfocus();
+    return;
+  }
+  svg.classList.remove("focusing");
+  const hits = [];
+  Object.values(nodes).forEach(n => {
+    if (n.kind !== "leaf") { nodeEls[n.id].classList.remove("hit"); return; }
+    const hay = (n.title + " " + (n.keywords || []).join(" ") + " " + n.explain.replace(WIKILINK_RE, "$2 $1") + " " + n.branch.title).toLowerCase();
+    const isHit = q.split(/\s+/).every(t => hay.includes(t));
+    nodeEls[n.id].classList.toggle("hit", isHit);
+    if (isHit) hits.push(n);
+  });
+  svg.classList.add("searching");
+  matchCount.textContent = `${hits.length} match${hits.length === 1 ? "" : "es"}`;
+  resultsBox.innerHTML = hits.length
+    ? hits.map(n => `<div class="result" data-id="${n.id}"><strong>${hl(n.title, q)}</strong><div class="crumb">${n.branch.title} · ${(n.keywords || []).slice(0, 4).join(", ")}</div></div>`).join("")
+    : `<div class="none">No concepts match "${qRaw}".</div>`;
+  resultsBox.querySelectorAll(".result").forEach(r => {
+    r.onclick = () => { openPanel(r.dataset.id); flash(r.dataset.id); resultsBox.style.display = "none"; };
+  });
+  resultsBox.style.display = "block";
+}
+
+function hl(text, q) {
+  const term = q.split(/\s+/)[0];
+  const i = text.toLowerCase().indexOf(term);
+  if (i === -1) return text;
+  return text.slice(0, i) + "<mark>" + text.slice(i, i + term.length) + "</mark>" + text.slice(i + term.length);
+}
+
+searchInput.addEventListener("input", () => doSearch(searchInput.value));
+searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) doSearch(searchInput.value); });
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    const first = resultsBox.querySelector(".result");
+    if (first) { openPanel(first.dataset.id); flash(first.dataset.id); resultsBox.style.display = "none"; }
+  }
+  if (e.key === "Escape") { searchInput.value = ""; doSearch(""); searchInput.blur(); }
+});
+clearBtn.onclick = () => { searchInput.value = ""; doSearch(""); searchInput.focus(); };
+document.addEventListener("click", e => {
+  if (!e.target.closest(".searchbox")) resultsBox.style.display = "none";
+});
+
+/* =================== Pan (drag empty space) =================== */
+let dragging = false, sx = 0, sy = 0, sl = 0, st = 0;
+outer.addEventListener("mousedown", e => {
+  if (e.target.closest(".gnode")) return;
+  dragging = true; sx = e.clientX; sy = e.clientY; sl = outer.scrollLeft; st = outer.scrollTop;
+  outer.classList.add("dragging");
+});
+window.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  outer.scrollLeft = sl - (e.clientX - sx);
+  outer.scrollTop = st - (e.clientY - sy);
+});
+window.addEventListener("mouseup", () => { dragging = false; outer.classList.remove("dragging"); });
+
+/* =================== Init =================== */
+outer.scrollLeft = CX - outer.clientWidth / 2;
+outer.scrollTop = CY - outer.clientHeight / 2;
+</script>
+</body>
+</html>
